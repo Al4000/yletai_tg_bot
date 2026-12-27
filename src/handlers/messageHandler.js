@@ -19,8 +19,45 @@ class MessageHandler {
         // Обработка слова "Купил"
         this.bot.onText(config.patterns.buy, (msg) => this.handleBuy(msg));
 
+        // Пересылка личных сообщений админа в рабочий чат
+        this.bot.on('message', (msg) => this.handlePrivateChatMessage(msg));
+
         // Обработка всех сообщений (для AI)
         this.bot.on('message', (msg) => this.handleGeneralMessage(msg));
+    }
+
+    /**
+     * Копирует личные сообщения админа в рабочий чат от имени бота.
+     * copyMessage сохраняет тип сообщения и не показывает исходного автора.
+     *
+     * @param {Object} msg - Сообщение Telegram
+     */
+    async handlePrivateChatMessage(msg) {
+        const chatId = msg?.chat?.id;
+        const userId = msg?.from?.id;
+        const messageId = msg?.message_id;
+
+        if (
+            msg?.chat?.type !== 'private' ||
+            userId !== config.bot.adminId ||
+            !messageId
+        ) {
+            return;
+        }
+
+        try {
+            await this.bot.copyMessage(config.bot.chatId, chatId, messageId);
+            logger.info('Личное сообщение отправлено в рабочий чат', {
+                adminId: userId,
+                privateChatId: chatId,
+                workChatId: config.bot.chatId,
+                messageId
+            });
+        } catch (error) {
+            errorHandler.handleTelegramError(error, {
+                action: 'copy_private_chat_message'
+            });
+        }
     }
 
     /**
